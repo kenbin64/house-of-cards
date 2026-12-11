@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#174b35">
+  <title>House Of Cards Challenge! | ButterflyFx Games</title>
+  <meta name="description" content="Build a three-dimensional house of cards, one placement at a time. Play solo with or without bots, or invite up to three other builders.">
+  <meta property="og:title" content="House Of Cards Challenge!">
+  <meta property="og:description" content="Choose a card's orientation, facing, and tilt, then see whether your house stands.">
+  <meta property="og:image" content="https://playbutterflyfx.com/game-media/house-of-cards/house-of-cards-promo.png">
+  <link rel="stylesheet" href="game.css?v=20261211a">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js"}}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="ButterflyFx Games home">BF</a>
+    <div class="title-block"><div class="eyebrow">REAL CARD PHYSICS</div><h1>House of Cards</h1></div>
+    <div class="player-rack" id="player-rack" aria-label="Players and scores"></div>
+    <div class="round-readout"><span id="round-label">FALLS</span><b id="round-number">0 / 2</b></div>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="world-canvas" aria-label="Three-dimensional card building table"></canvas>
+    <aside class="table-guide" id="table-guide" aria-live="polite" aria-atomic="true" aria-label="How to play">
+      <span class="guide-mark" aria-hidden="true">♠</span>
+      <div class="guide-copy">
+        <div class="guide-eyebrow" id="guide-eyebrow">TABLE GUIDE</div>
+        <h2 id="guide-title">Four cards make the base</h2>
+        <p id="guide-copy">Use Portrait, Landscape, or Flat. Place one card per turn. Safe placements score one point.</p>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="control-rail" id="control-rail">
+    <div class="rail-top">
+      <div class="status-mark"><span class="status-dot" id="status-dot"></span><span id="status-text">Preparing the table…</span></div>
+      <div class="grid-readout"><b>3D BUILD GRID</b><span>1 cell = 1 card length</span></div>
+      <div class="current-turn" id="current-turn">Solo Builder</div>
+    </div>
+    <div class="rail-actions game-actions" id="game-actions" hidden>
+      <button class="rail-btn primary" id="place-card">Place One Card <small id="place-card-hint">One card per turn</small></button>
+      <button class="rail-btn primary" id="commit-card" hidden>Confirm Placement <small>or left-click the table</small></button>
+      <div class="orientation-picker" id="orientation-picker" role="group" aria-label="Card orientation">
+        <span class="controller-label">Orientation</span>
+        <button class="orientation-choice" type="button" data-card-orientation="portrait" aria-pressed="false">Portrait</button>
+        <button class="orientation-choice" type="button" data-card-orientation="landscape" aria-pressed="true">Landscape</button>
+        <button class="orientation-choice" type="button" data-card-orientation="flat" aria-pressed="false">Flat</button>
+      </div>
+      <div class="facing-picker" id="facing-picker" role="group" aria-label="Card facing direction">
+        <span class="controller-label">Rotation</span>
+        <button class="orientation-choice" type="button" data-card-facing="x" aria-pressed="false">Face X</button>
+        <button class="orientation-choice" type="button" data-card-facing="y" aria-pressed="true">Face Y</button>
+      </div>
+      <div class="slant-picker" id="slant-picker" role="group" aria-label="Card slant">
+        <span class="controller-label">Tilt</span>
+        <button class="orientation-choice" type="button" data-card-slant="forward" aria-pressed="false">Forward</button>
+        <button class="orientation-choice" type="button" data-card-slant="level" aria-pressed="true">Level</button>
+        <button class="orientation-choice" type="button" data-card-slant="back" aria-pressed="false">Back</button>
+      </div>
+      <button class="rail-btn" id="height-down">Height −</button>
+      <span class="height-value" id="height-value">Ground</span>
+      <button class="rail-btn" id="height-up">Height +</button>
+      <button class="rail-btn" id="pass-turn">End turn</button>
+      <button class="rail-btn secondary" id="rules-toggle">Rules</button>
+      <button class="rail-btn secondary" id="new-game">New Game</button>
+    </div>
+    <div class="rules-strip" id="rules-strip" hidden>
+      <span><b>Score:</b> A card scores 1 point when it settles at its chosen level without making another card fall. <b>Game over:</b> two different card levels fall.</span>
+      <span><b>Build:</b> Start with four upright landscape cards in a square. Place one card per turn. Choose orientation, rotation, and tilt. Only one flat support card is allowed per level. Solo, co-op, and competitive tables support up to four players, including bots.</span>
+      <span><b>Controls:</b> A simple left-click confirms the physics-free preview. Drag an existing card to move its live physics body, even while another preview is unconfirmed. Drag empty table space or right-drag to orbit. Press Esc to cancel a preview.</span>
+    </div>
+  </footer>
+
+  <script src="/js/session-identity.js"></script>
+  <script src="/lib/control-rail.js"></script>
+  <script src="/js/substrates/avatar_picker.js"></script>
+  <script src="/js/substrates/player_profile.js"></script>
+  <script src="/js/multiplayer-client.js?v=20260507c"></script>
+  <script src="/js/substrates/game_manager.js?v=20261211a"></script>
+  <script src="/js/substrates/game_setup.js?v=20261205a"></script>
+  <script type="module" src="game.js?v=20261211a"></script>
+</body>
+</html>

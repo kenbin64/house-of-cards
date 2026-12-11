@@ -1,0 +1,25 @@
+{
+  "_schema": "kg.game.rules/1",
+  "game": "house-of-cards",
+  "name": "House of Cards",
+  "players": {
+    "min": 1,
+    "max": 4,
+    "botsAllowed": true,
+    "botStyle": "Imperfect builders vary their placement choices and can make risky mistakes."
+  },
+  "rules": [
+    { "id": "starting-square", "category": "build", "desc": "Each board begins with four upright landscape cards arranged as a square base.", "assertion": "starting_cards_per_board === 4 && starting_cards_form_square === true" },
+    { "id": "preview-before-physics", "category": "input", "desc": "The current card is a visual-only preview until the player confirms its position. Orientation, rotation and tilt remain adjustable while previewing.", "assertion": "preview_has_no_rigid_body === true && left_click_confirms_placement === true" },
+    { "id": "default-card-pose", "category": "input", "desc": "Each new preview starts landscape, with its back toward the player and no tilt.", "assertion": "default_orientation === 'landscape' && default_back_faces_player === true && default_tilt_degrees === 0" },
+    { "id": "orientation-rotation-tilt", "category": "build", "desc": "Before confirmation, choose portrait, landscape, or flat orientation, face X or Y, and forward, level, or back tilt.", "assertion": "preview_has_orientation_rotation_and_tilt_controls === true" },
+    { "id": "one-card-turn", "category": "build", "desc": "Only one new card may be confirmed on each turn.", "assertion": "confirmed_cards_per_turn <= 1" },
+    { "id": "live-card-moving", "category": "physics", "desc": "Confirmed cards remain dynamic physics bodies. Players can drag placed cards, including while a new preview is unconfirmed, and may destabilize the structure.", "assertion": "placed_cards_remain_dynamic === true && placed_card_drag_enabled === true" },
+    { "id": "one-flat-support-per-level", "category": "build", "desc": "At most one flat support card may be placed on each card level.", "assertion": "flat_cards_per_board_level <= 1" },
+    { "id": "safe-placement-point", "category": "score", "desc": "A confirmed card earns one point only after settling at its selected level without causing another card to fall.", "assertion": "safe_settled_card_points === 1 && placement_causing_fall_points === 0" },
+    { "id": "two-fallen-levels-end-game", "category": "collapse", "desc": "Two different fallen card levels end a solo or shared run. In separate-build competition, two fallen levels eliminate that builder.", "assertion": "distinct_fallen_levels_to_end === 2" },
+    { "id": "coop", "category": "mode", "desc": "Co-op players take turns building one shared structure and share the score.", "assertion": "coop_uses_shared_board_and_score === true" },
+    { "id": "own-build-race", "category": "mode", "desc": "Competitive players build on separate boards and keep individual scores.", "assertion": "own_race_boards_are_distinct === true" },
+    { "id": "shared-build-race", "category": "mode", "desc": "Competitive players take turns on one shared table and receive points for their own safe placements.", "assertion": "shared_race_card_points_follow_owner === true" }
+  ]
+}

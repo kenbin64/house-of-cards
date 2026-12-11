@@ -1,0 +1,40 @@
+{
+  "manifold": "house-of-cards",
+  "name": "House of Cards",
+  "version": "0.1.0",
+  "status": "prototype",
+  "dimension": {
+    "x": 4,
+    "y": 52,
+    "z": 208,
+    "_note": "Up to four builders × a standard fifty-two-card deck per table."
+  },
+  "entry": "index.html",
+  "lobby": "lobby.html",
+  "maxPlayers": 4,
+  "recommendedPlayers": 2,
+  "platforms": ["web"],
+  "capabilities": {
+    "supportsSolo": true,
+    "supportsSoloWithBots": true,
+    "supportsRemoteMultiplayer": true,
+    "supportsLocalMultiplayer": true,
+    "splitScreen": false
+  },
+  "attributes": {
+    "board": "orbitable cubical grid; cell edge equals the long edge of a playing card",
+    "physics": "Rapier 3D dynamic rigid bodies with card-table friction, gravity, collision and sleeping",
+    "placement": "four upright landscape cards form the base square; each turn previews one card with adjustable orientation, facing and tilt, and physics begins on left-click confirmation",
+    "postPlacementMovement": "confirmed cards remain physics-active and can be dragged at the risk of disturbing the structure, including while a new preview is pending",
+    "cardPose": "portrait, landscape, or flat; face X or Y; forward, level, or back tilt; each preview defaults to landscape with its back toward the player and no tilt",
+    "players": "one to four human or bot builders; bots use varied choices and sometimes make risky mistakes",
+    "modes": ["solo", "solo with AI", "cooperative shared build", "competitive separate builds", "competitive shared table"],
+    "score": "each safe card that settles at its chosen level earns one point; a card that causes another card to fall scores zero",
+    "collapse": "two distinct fallen card levels end a solo or shared run; in separate-build competition they eliminate that builder",
+    "flatSupport": "at most one flat support card is allowed per level",
+    "starter": "four dynamic landscape cards form the square base; builders then confirm at most one new card per turn"
+  },
+  "build": {
+    "assets": ["index.html", "lobby.html", "game.css", "game.js", "physics.js", "rules.json", "manifold.game.json"]
+  }
+}
