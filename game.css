@@ -41,9 +41,6 @@ h1 { margin:3px 0 0; color:#fff0d2; font:600 21px/.95 Georgia,serif; }
 .status-mark span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .status-dot { flex:0 0 9px; width:9px;height:9px;border-radius:50%;background:#d9b46b;box-shadow:0 0 8px currentColor; }
 .status-dot.ready { background:#65d58a; }
-.grid-readout { display:flex; flex-direction:column; align-items:center; color:#f1dfba; white-space:nowrap; }
-.grid-readout b { color:#d9b46b; font-size:9px; letter-spacing:.13em; }
-.grid-readout span { color:#a9b7a7; font-size:10px; }
 .current-turn { color:#fff0d2; font-weight:700; text-align:right; white-space:nowrap; }
 .rail-actions { display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap; }
 .rail-actions[hidden], .game-actions[hidden] { display:none; }
@@ -77,8 +74,6 @@ h1 { margin:3px 0 0; color:#fff0d2; font:600 21px/.95 Georgia,serif; }
   .player-chip .player-name { overflow:hidden;text-overflow:ellipsis; }
   .round-readout { min-width:32px; }
   .rail-top { gap:6px; font-size:10px; }
-  .grid-readout b { font-size:8px; }
-  .grid-readout span { font-size:8px; }
   .current-turn { max-width:90px; overflow:hidden;text-overflow:ellipsis; }
   .rail-actions { gap:5px; }
   .rail-btn { min-height:34px; padding:6px 8px; font-size:10px; }
@@ -100,7 +95,6 @@ h1 { margin:3px 0 0; color:#fff0d2; font:600 21px/.95 Georgia,serif; }
 }
 @media (max-width:380px) {
   :root { --rail-h:288px; }
-  .grid-readout { display:none; }
   .rail-top { justify-content:space-between; }
   .rail-btn { padding-inline:6px; }
 }

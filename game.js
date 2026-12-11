@@ -1,4 +1,4 @@
-import { HousePhysics, PLAYER_COLORS, GRID_CELL, cardQuaternion, cardHalfHeight } from './physics.js?v=20261211a';
+import { HousePhysics, PLAYER_COLORS, CARD_UNIT, cardQuaternion, cardHalfHeight } from './physics.js?v=20261211b';
 
 const GAME_ID = 'house-of-cards';
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -30,7 +30,9 @@ const app = {
   placementTiltX: 0,
   orientation: 'landscape',
   pendingPlacement: null,
+  placementLocked: false,
   placementPoint: null,
+  previewOwner: null,
   pendingAward: null,
   nextCardId: 1,
   turnTimer: 0,
@@ -80,10 +82,10 @@ function getSummaryPlayers(summary) {
 }
 
 function plotCenter(index, count) {
-  const c = GRID_CELL * 2.5;
+  const c = CARD_UNIT * 2.5;
   if (count <= 1) return { x: 0, z: 0 };
   if (count === 2) return { x: index === 0 ? -c : c, z: 0 };
-  if (count === 3) return [{ x: -c, z: -c }, { x: c, z: -c }, { x: GRID_CELL * 0.5, z: c }][index];
+  if (count === 3) return [{ x: -c, z: -c }, { x: c, z: -c }, { x: CARD_UNIT * 0.5, z: c }][index];
   return { x: index % 2 === 0 ? -c : c, z: index < 2 ? -c : c };
 }
 
@@ -125,8 +127,10 @@ function renderTableGuide() {
     guide = ['AI BUILDER', `${active.name} is taking a turn.`, 'Watch the structure settle before the next card.'];
   } else if (network && network.online && !isCurrentLocalPlayer()) {
     guide = ['WAITING FOR YOUR TURN', `${active ? active.name : 'The next builder'} has the table.`, 'Each turn allows one card.'];
+  } else if (app.pendingPlacement && app.placementLocked) {
+    guide = ['CARD POSITION SET', 'Click the preview card again to build.', 'Orientation, rotation, and tilt stay adjustable until confirmation. Physics begins after the second click.'];
   } else if (app.pendingPlacement) {
-    guide = ['POSITION YOUR CARD', 'Set the three controls, move the preview, then left-click.', 'A click confirms the physics-free preview. Drag a placed card to move it at your risk, even now.'];
+    guide = ['YOUR CARD IS READY', 'Set the controls, then click a spot on the table.', 'The upright preview stays physics-free until you confirm it with a second click.'];
   } else if (app.pendingAward || !allCardsStable(boardIndex)) {
     guide = ['LET THE HOUSE SETTLE', 'The cards are still moving.', 'A safe placement scores 1 point. If another card falls, this move scores 0.'];
   } else if (app.turnHasPlaced) {
@@ -166,7 +170,7 @@ function renderHeader() {
 }
 
 function updateHeightLabel() {
-  $('height-value').textContent = app.placementHeight === 0 ? 'Ground' : `Grid ${app.placementHeight}`;
+  $('height-value').textContent = app.placementHeight === 0 ? 'Table' : `Level ${app.placementHeight}`;
 }
 
 function renderControls() {
@@ -177,8 +181,8 @@ function renderControls() {
   const turnReady = !app.turnHasPlaced;
   const canSetPreview = !!app.pendingPlacement && canAct && turnReady;
   const hasCards = (app.decks[app.activePlayer] || []).length > 0;
-  $('place-card').hidden = !!app.pendingPlacement;
-  $('commit-card').hidden = !app.pendingPlacement;
+  $('place-card').hidden = !app.pendingPlacement;
+  $('commit-card').hidden = !app.pendingPlacement || !app.placementLocked;
   $('orientation-picker').hidden = false;
   document.querySelectorAll('[data-card-orientation]').forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.cardOrientation === app.orientation));
@@ -200,10 +204,10 @@ function renderControls() {
   $('height-down').hidden = false;
   $('height-value').hidden = false;
   $('height-up').hidden = false;
-  $('place-card').disabled = !app.started || app.ended || app.pendingPlacement !== null || !canAct || !turnReady || !hasCards || !allCardsStable(activeBoard);
-  $('commit-card').disabled = !app.started || app.ended || !canAct || !turnReady || !app.pendingPlacement || !app.placementPoint;
-  $('height-down').disabled = !app.started || app.ended || !canAct || !turnReady || app.placementHeight <= 0;
-  $('height-up').disabled = !app.started || app.ended || !canAct || !turnReady || app.placementHeight >= 7;
+  $('place-card').disabled = !app.started || app.ended || !canAct || !turnReady || !hasCards;
+  $('commit-card').disabled = !app.started || app.ended || !canAct || !turnReady || !app.pendingPlacement || !app.placementLocked;
+  $('height-down').disabled = !app.started || app.ended || !canAct || !turnReady || !app.pendingPlacement || app.placementHeight <= 0;
+  $('height-up').disabled = !app.started || app.ended || !canAct || !turnReady || !app.pendingPlacement || app.placementHeight >= 7;
   $('pass-turn').hidden = app.mode === 'solo';
   $('pass-turn').disabled = !app.started || app.ended || app.mode === 'solo' || !canAct || !app.turnHasPlaced || !allCardsStable(activeBoard);
   $('new-game').disabled = false;
@@ -237,12 +241,12 @@ function displayModeMenu(summary) {
   const launchMode = summary && (summary.launchMode || summary.session && summary.session.launchMode);
   const hasBots = players.some((player) => player.is_ai);
   const humanCount = players.filter((player) => !player.is_ai).length;
-  const modes = ['solo', 'coop', 'own-race', 'shared-race'];
+  const modes = ['solo', 'coop', 'shared-race'];
   let mode;
   if (modes.includes(explicitMode) && !(explicitMode === 'solo' && hasBots && !['friend', 'same-screen'].includes(launchMode))) {
     mode = explicitMode;
   } else if (launchMode === 'ai' || (hasBots && !['friend', 'same-screen'].includes(launchMode))) {
-    mode = 'own-race';
+    mode = 'shared-race';
   } else if (launchMode === 'same-screen' || launchMode === 'friend' || humanCount > 1) {
     mode = 'coop';
   } else {
@@ -259,9 +263,9 @@ function initializeBuildState(mode, summary) {
   app.mode = mode; app.modeMenu = false; app.started = true; app.ended = false;
   app.level = 1; app.activePlayer = 0; app.turnNumber = 1; app.turnHasPlaced = false; app.placementHeight = 0;
   app.placementAngle = Math.PI; app.placementTiltX = 0; app.orientation = 'landscape';
-  app.pendingPlacement = null; app.pendingAward = null; app.placementPoint = null;
+  app.pendingPlacement = null; app.pendingAward = null; app.placementPoint = null; app.placementLocked = false; app.previewOwner = null;
   app.nextCardId = 1;
-  const boardCount = mode === 'own-race' ? app.players.length : 1;
+  const boardCount = 1;
   app.structureStates = Array.from({ length: boardCount }, () => ({ tier: 0, baseY: 0 }));
   resetLevelArrays(boardCount);
   physics.removePreview();
@@ -269,7 +273,7 @@ function initializeBuildState(mode, summary) {
   physics.applySnapshot([]);
   if (isHost()) {
     for (let boardIndex = 0; boardIndex < boardCount; boardIndex += 1) {
-      const owner = mode === 'own-race' ? boardIndex : 0;
+      const owner = 0;
       const player = app.players[owner];
       const faces = Array.from({ length: 4 }, () => drawFace(owner));
       if (player && faces.every(Boolean)) {
@@ -278,11 +282,10 @@ function initializeBuildState(mode, summary) {
     }
   }
   app.checkpointStructureStates = cloneStructureStates(app.structureStates);
-  const plots = mode === 'own-race' ? app.players.map((p, i) => ({ ...plotCenter(i, app.players.length), color: p.color })) : [];
-  physics.showPlayerPlots(plots);
   focusActiveBuilder();
   canvas.hidden = false;
   setStatus(modeDescription(mode), true);
+  prepareTurnPreview();
   renderControls();
   if (network && network.isHost) syncHostState();
   maybeAiTurn();
@@ -346,6 +349,11 @@ function onCardDisturbed() {
   if (app.pendingAward) schedulePlacementResolution();
 }
 
+function onCardStabilityChanged() {
+  if (app.pendingAward) schedulePlacementResolution();
+  renderControls();
+}
+
 function recordFallenLevel(card, level) {
   const boardIndex = Math.max(0, Number(card.boardIndex) || 0);
   const fallen = app.fallenLevels[boardIndex] || (app.fallenLevels[boardIndex] = []);
@@ -396,12 +404,17 @@ function onCardLost(card) {
 function focusActiveBuilder() {
   if (!physics) return;
   const center = boardCenterForPlayer(app.activePlayer);
-  physics.focus(center.x, GRID_CELL * 2.2, center.z);
+  physics.focus(center.x, CARD_UNIT * 2.2, center.z);
 }
 
 function advanceTurn() {
   app.turnHasPlaced = false;
-  if (app.mode === 'solo') { app.turnNumber += 1; renderControls(); return; }
+  if (app.mode === 'solo') {
+    app.turnNumber += 1;
+    prepareTurnPreview();
+    renderControls();
+    return;
+  }
   let next = app.activePlayer;
   for (let attempt = 0; attempt < app.players.length; attempt += 1) {
     next = (next + 1) % app.players.length;
@@ -409,18 +422,14 @@ function advanceTurn() {
   }
   app.activePlayer = next; app.turnNumber += 1;
   app.turnHasPlaced = false;
-  focusActiveBuilder(); renderControls(); maybeAiTurn();
+  app.placementHeight = 0;
+  focusActiveBuilder(); prepareTurnPreview(); renderControls(); maybeAiTurn();
 }
 
 function drawFace(playerIndex) { return app.decks[playerIndex] && app.decks[playerIndex].length ? app.decks[playerIndex].shift() : null; }
 
 function playerPlotPoint(point, playerIndex) {
-  if (app.mode !== 'own-race') return { x: physics.boundToTable(point.x), z: physics.boundToTable(point.z) };
-  const center = plotCenter(playerIndex, app.players.length); const radius = GRID_CELL * 1.35;
-  return {
-    x: physics.boundToTable(Math.max(center.x - radius, Math.min(center.x + radius, point.x))),
-    z: physics.boundToTable(Math.max(center.z - radius, Math.min(center.z + radius, point.z))),
-  };
+  return { x: physics.boundToTable(point.x), z: physics.boundToTable(point.z) };
 }
 
 function currentPreviewFaces() {
@@ -441,6 +450,36 @@ function updatePreview(point) {
     height: app.placementHeight });
 }
 
+function playerPreviewPoint() {
+  const center = boardCenterForPlayer(app.activePlayer);
+  return { x: center.x, z: physics.boundToTable(center.z + CARD_UNIT * 2.1) };
+}
+
+function prepareTurnPreview(forceReset = false) {
+  if (!physics || !app.started || app.ended || app.turnHasPlaced || !currentPlayer() ||
+      currentPlayer().is_ai || !isCurrentLocalPlayer()) {
+    app.pendingPlacement = null;
+    app.placementLocked = false;
+    app.placementPoint = null;
+    app.previewOwner = null;
+    if (physics) physics.removePreview();
+    return;
+  }
+  const player = currentPlayer();
+  const owner = String(player.user_id || player.name || app.activePlayer);
+  if (!forceReset && app.pendingPlacement && app.previewOwner === owner) return;
+  app.pendingPlacement = 'single';
+  app.placementLocked = false;
+  app.previewOwner = owner;
+  app.orientation = 'landscape';
+  app.placementAngle = Math.PI;
+  app.placementTiltX = 0;
+  app.placementHeight = 0;
+  app.placementPoint = playerPreviewPoint();
+  latestTablePoint = app.placementPoint;
+  updatePreview(app.placementPoint);
+}
+
 function refreshPlacementPreview(point = null) {
   if (!app.pendingPlacement) return;
   const previewPoint = point || app.placementPoint || latestTablePoint;
@@ -448,27 +487,20 @@ function refreshPlacementPreview(point = null) {
 }
 
 function placementPlaneY() {
-  const base = app.placementHeight * GRID_CELL;
+  const base = app.placementHeight * CARD_UNIT;
   return base + cardHalfHeight(app.orientation, app.placementAngle, app.placementTiltX, 0) + 0.001;
 }
 
 function requestPlacement() {
-  if (!app.started || app.ended || app.pendingPlacement || (currentPlayer() && currentPlayer().is_ai) ||
-      app.turnHasPlaced || !allCardsStable(boardIndexForPlayer(app.activePlayer))) return;
+  if (!app.started || app.ended || (currentPlayer() && currentPlayer().is_ai) || app.turnHasPlaced) return;
   if (network && network.online && !isHost() && !isCurrentLocalPlayer()) return;
-  app.pendingPlacement = 'single';
-  app.orientation = 'landscape';
-  app.placementAngle = Math.PI;
-  app.placementTiltX = 0;
-  setStatus('Preview is landscape, back toward you, with no tilt. Set Orientation, Facing, and Slant, move it, then left-click to confirm. Physics starts on confirmation.', true);
-  app.placementPoint = boardCenterForPlayer(app.activePlayer);
-  latestTablePoint = app.placementPoint;
-  updatePreview(app.placementPoint);
+  prepareTurnPreview(true);
+  setStatus('Your next card is ready near you. Set its controls, click a table position, then click the card again to build.', true);
   renderControls();
 }
 
 function placeAt(point) {
-  if (!app.pendingPlacement || !app.started || app.ended) return;
+  if (!app.pendingPlacement || !app.placementLocked || !app.started || app.ended) return;
   if (!point) return;
   const action = {
     type: 'single',
@@ -480,7 +512,7 @@ function placeAt(point) {
   };
   const placementError = validatePlacement(action, boardIndexForPlayer(app.activePlayer));
   if (placementError) { setStatus(placementError); return; }
-  app.pendingPlacement = null; app.placementPoint = null;
+  app.pendingPlacement = null; app.placementLocked = false; app.placementPoint = null; app.previewOwner = null;
   physics.removePreview(); renderControls();
   dispatchAction(action);
 }
@@ -504,8 +536,8 @@ function executePlacement(action) {
   if (placementError) { setStatus(placementError); return; }
   const point = action.point || boardCenterForPlayer(owner);
   const center = boardCenterForPlayer(owner);
-  const x = app.mode === 'own-race' ? Math.max(center.x - GRID_CELL * 1.35, Math.min(center.x + GRID_CELL * 1.35, point.x)) : point.x;
-  const z = app.mode === 'own-race' ? Math.max(center.z - GRID_CELL * 1.35, Math.min(center.z + GRID_CELL * 1.35, point.z)) : point.z;
+  const x = point.x;
+  const z = point.z;
   const height = Math.max(0, Number(action.height) || 0);
   const face = drawFace(owner);
   if (!face) { setStatus(`${player.name} has no cards left in their deck.`); return; }
@@ -515,12 +547,12 @@ function executePlacement(action) {
     .filter((card) => card.boardIndex === boardIndex)
     .map((card) => card.id);
   const rotation = cardQuaternion(orientation, action.angle || 0, action.tiltX || 0, 0);
-  const y = height * GRID_CELL + cardHalfHeight(orientation, action.angle || 0, action.tiltX || 0, 0) + 0.002;
+  const y = height * CARD_UNIT + cardHalfHeight(orientation, action.angle || 0, action.tiltX || 0, 0) + 0.002;
   const placedCard = physics.addSingle({ id: `hc-${app.nextCardId++}`, owner, color: player.color, ...face,
     position: { x, y, z }, rotation, role: flat ? 'bridge' : 'upright', level: height,
     boardIndex, buildRound: app.level });
   structure.tier = Math.max(structure.tier || 0, height);
-  structure.baseY = height * GRID_CELL;
+  structure.baseY = height * CARD_UNIT;
   app.pendingAward = { boardIndex, owner, cardId: placedCard.id, section: height, previousCardIds, causedFall: false, cardLost: false };
   app.turnHasPlaced = true;
   setStatus(`${player.name} placed one card. It earns a point if it settles safely without knocking another card down.`);
@@ -595,8 +627,7 @@ function applyAppSnapshot(snapshot) {
   app.modeMenu = false;
   physics.applySnapshot(snapshot.cards || []);
   if (snapshot.status) setStatus(snapshot.status, true);
-  if (app.mode === 'own-race') physics.showPlayerPlots(app.players.map((p, i) => ({ ...plotCenter(i, app.players.length), color: p.color })));
-  else physics.showPlayerPlots([]);
+  prepareTurnPreview();
   renderControls();
 }
 
@@ -639,7 +670,7 @@ function isValidActor(userId) {
 }
 
 function openLobby() {
-  app.modeMenu = false; app.started = false; app.pendingPlacement = null; app.placementPoint = null;
+  app.modeMenu = false; app.started = false; app.pendingPlacement = null; app.placementLocked = false; app.placementPoint = null; app.previewOwner = null;
   if (physics) physics.removePreview();
   window.location.href = '/fasttrack/lobby-simple.html?game=house-of-cards';
 }
@@ -658,9 +689,9 @@ function makeAiPlacement() {
   const height = heights[Math.floor(Math.random() * heights.length)];
   const pointOptions = [
     [0, 0], [0, 0], [0, 0],
-    [GRID_CELL * 0.35, 0], [-GRID_CELL * 0.35, 0],
-    [0, GRID_CELL * 0.35], [0, -GRID_CELL * 0.35],
-    [GRID_CELL * 0.8, GRID_CELL * 0.55], [-GRID_CELL * 0.8, -GRID_CELL * 0.55],
+    [CARD_UNIT * 0.35, 0], [-CARD_UNIT * 0.35, 0],
+    [0, CARD_UNIT * 0.35], [0, -CARD_UNIT * 0.35],
+    [CARD_UNIT * 0.8, CARD_UNIT * 0.55], [-CARD_UNIT * 0.8, -CARD_UNIT * 0.55],
   ];
   const offset = pointOptions[Math.floor(Math.random() * pointOptions.length)];
   let orientation = ['landscape', 'landscape', 'portrait', 'flat'][Math.floor(Math.random() * 4)];
@@ -699,7 +730,7 @@ function maybeAiTurn() {
 
 function bindEvents() {
   $('place-card').addEventListener('click', () => {
-    if (!app.pendingPlacement) requestPlacement();
+    requestPlacement();
   });
   $('commit-card').addEventListener('click', () => {
     if (app.pendingPlacement) placeAt(app.placementPoint || latestTablePoint);
@@ -734,7 +765,7 @@ function bindEvents() {
       const dy = event.clientY - pointerDown.lastY;
       pointerDown.lastX = event.clientX; pointerDown.lastY = event.clientY;
       if (Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) > 7) pointerDown.moved = true;
-      if (app.pendingPlacement) {
+      if (app.pendingPlacement && !app.placementLocked) {
         if (pointerDown.button === 2) physics.orbitCamera(dx, dy);
         else if (pointerDown.button === 0 && pointerDown.cardId && pointerDown.moved) {
           pointerDown.draggingCard = true;
@@ -755,7 +786,7 @@ function bindEvents() {
       } else if (pointerDown.button === 2) {
         physics.orbitCamera(0, dy);
       }
-    } else if (app.pendingPlacement) {
+    } else if (app.pendingPlacement && !app.placementLocked) {
       const point = physics.tablePoint(event, placementPlaneY());
       if (point) { latestTablePoint = point; app.placementPoint = point; refreshPlacementPreview(point); }
     }
@@ -793,8 +824,17 @@ function bindEvents() {
     }
     if (app.pendingPlacement && down.button === 0) {
       const point = physics.tablePoint(event, placementPlaneY());
-      if (point) { latestTablePoint = point; app.placementPoint = point; }
-      placeAt(app.placementPoint || latestTablePoint);
+      if (!app.placementLocked) {
+        if (!point) return;
+        latestTablePoint = point;
+        app.placementPoint = point;
+        app.placementLocked = true;
+        refreshPlacementPreview(point);
+        setStatus('Position set. Click the card again, or use Confirm Placement, to start physics.', true);
+        renderControls();
+      } else if (physics.previewAt(event)) {
+        placeAt(app.placementPoint);
+      }
       return;
     }
     if (down.button === 0 && down.draggingCard) publishCardMove(down);
@@ -804,9 +844,8 @@ function bindEvents() {
   window.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !app.pendingPlacement) return;
     event.preventDefault();
-    app.pendingPlacement = null; app.placementPoint = null;
-    physics.removePreview();
-    setStatus('Placement canceled. The card is still in your deck.', true);
+    requestPlacement();
+    setStatus('Card preview reset near you. It remains physics-free until confirmation.', true);
     renderControls();
   });
   window.addEventListener('resize', () => {
@@ -853,6 +892,7 @@ async function init() {
     physics = await HousePhysics.create(canvas, {
       onSettled: onCardSettled,
       onDisturbed: onCardDisturbed,
+      onStabilityChanged: onCardStabilityChanged,
       onCardFell,
       onCardLost,
     });

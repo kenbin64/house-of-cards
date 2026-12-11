@@ -5,11 +5,11 @@ import RAPIER from 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.
 export const CARD_WIDTH = 0.063;
 export const CARD_LENGTH = 0.088;
 export const CARD_THICKNESS = 0.0012;
-export const GRID_CELL = CARD_LENGTH;
-export const GRID_COUNT = 8;
+export const CARD_UNIT = CARD_LENGTH;
+export const TABLE_UNITS = 8;
 export const PLAYER_COLORS = ['#FFC000', '#0050B5', '#CC0000', '#4B0082', '#A0522D', '#006400'];
 
-const GRID_SPAN = GRID_CELL * GRID_COUNT;
+const TABLE_SPAN = CARD_UNIT * TABLE_UNITS;
 const CARD_HALF = { x: CARD_WIDTH / 2, y: CARD_LENGTH / 2, z: CARD_THICKNESS / 2 };
 
 function colorNumber(hex) { return Number.parseInt(String(hex).replace('#', ''), 16); }
@@ -111,12 +111,11 @@ export class HousePhysics {
     this.controls.maxPolarAngle = Math.PI * 0.49;
     this.controls.enableRotate = false;
     this.controls.enablePan = false;
-    this.controls.target.set(0, GRID_SPAN * 0.25, 0);
+    this.controls.target.set(0, TABLE_SPAN * 0.25, 0);
     this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     this.world.timestep = 1 / 60;
     this.createTable();
     this.createLights();
-    this.createGrid();
     this.createGroundCollider();
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas.parentElement);
@@ -126,7 +125,8 @@ export class HousePhysics {
   }
 
   createTable() {
-    const tableSize = GRID_SPAN + 0.44;
+    const tableSize = TABLE_SPAN + 0.44;
+    this.tableHalf = tableSize / 2;
     const felt = new THREE.Mesh(new THREE.BoxGeometry(tableSize, 0.055, tableSize), new THREE.MeshStandardMaterial({ color: '#174b35', roughness: 0.93 }));
     felt.position.y = -0.029; felt.receiveShadow = true; this.scene.add(felt);
     const edge = new THREE.Mesh(new THREE.BoxGeometry(tableSize + 0.11, 0.065, tableSize + 0.11), new THREE.MeshStandardMaterial({ color: '#51251a', roughness: 0.35, metalness: 0.08 }));
@@ -145,43 +145,9 @@ export class HousePhysics {
     const fill = new THREE.PointLight('#91c5a0', 0.8, 4); fill.position.set(1.3, 1.5, -1.2); this.scene.add(fill);
   }
 
-  createGrid() {
-    const half = GRID_SPAN / 2;
-    const cube = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(GRID_SPAN, GRID_SPAN, GRID_SPAN)), new THREE.LineBasicMaterial({ color: '#e0c58b', transparent: true, opacity: 0.48 }));
-    cube.position.y = GRID_SPAN / 2 + 0.003; cube.name = 'build-volume-edge'; this.scene.add(cube);
-    const points = [];
-    for (let xi = 0; xi <= GRID_COUNT; xi += 1) {
-      const x = -half + xi * GRID_CELL;
-      for (let yi = 0; yi <= GRID_COUNT; yi += 1) {
-        const y = yi * GRID_CELL + 0.004;
-        points.push(x, y, -half, x, y, half);
-      }
-    }
-    for (let zi = 0; zi <= GRID_COUNT; zi += 1) {
-      const z = -half + zi * GRID_CELL;
-      for (let yi = 0; yi <= GRID_COUNT; yi += 1) {
-        const y = yi * GRID_CELL + 0.004;
-        points.push(-half, y, z, half, y, z);
-      }
-    }
-    for (let xi = 0; xi <= GRID_COUNT; xi += 1) {
-      const x = -half + xi * GRID_CELL;
-      for (let zi = 0; zi <= GRID_COUNT; zi += 1) {
-        const z = -half + zi * GRID_CELL;
-        points.push(x, 0.004, z, x, GRID_SPAN + 0.004, z);
-      }
-    }
-    const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-    const lattice = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: '#9ed4aa', transparent: true, opacity: 0.16 }));
-    lattice.name = 'card-length-cubic-grid'; this.scene.add(lattice);
-    const floorGrid = new THREE.GridHelper(GRID_SPAN, GRID_COUNT, '#e0c58b', '#a9cfad');
-    floorGrid.position.y = 0.006; floorGrid.material.transparent = true; floorGrid.material.opacity = 0.26; this.scene.add(floorGrid);
-    this.gridHalf = half;
-  }
-
   createGroundCollider() {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.012, 0));
-    this.world.createCollider(RAPIER.ColliderDesc.cuboid(GRID_SPAN * 0.74, 0.012, GRID_SPAN * 0.74).setFriction(0.95).setRestitution(0.01), body);
+    this.world.createCollider(RAPIER.ColliderDesc.cuboid(this.tableHalf - 0.02, 0.012, this.tableHalf - 0.02).setFriction(0.95).setRestitution(0.01), body);
   }
 
   resize() {
@@ -191,7 +157,7 @@ export class HousePhysics {
     this.renderer.setSize(width, height, false);
   }
 
-  boundToTable(value) { return Math.max(-this.gridHalf + CARD_LENGTH / 2, Math.min(this.gridHalf - CARD_LENGTH / 2, value)); }
+  boundToTable(value) { return Math.max(-this.tableHalf + CARD_LENGTH / 2, Math.min(this.tableHalf - CARD_LENGTH / 2, value)); }
 
   tablePoint(event, planeY = 0) {
     const rect = this.canvas.getBoundingClientRect();
@@ -213,6 +179,14 @@ export class HousePhysics {
     const raycaster = new THREE.Raycaster(); raycaster.setFromCamera(ndc, this.camera);
     const hit = raycaster.intersectObjects(candidates, false)[0];
     return hit ? this.cards.get(hit.object.userData.cardId) || null : null;
+  }
+
+  previewAt(event) {
+    if (!this.preview || !this.preview.visible) return false;
+    const rect = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+    const raycaster = new THREE.Raycaster(); raycaster.setFromCamera(ndc, this.camera);
+    return raycaster.intersectObject(this.preview, true).length > 0;
   }
 
   moveCard(id, point) {
@@ -239,7 +213,7 @@ export class HousePhysics {
     return { x: point.x, y: point.y, z: point.z };
   }
 
-  focus(x = 0, y = GRID_SPAN * 0.25, z = 0) {
+  focus(x = 0, y = TABLE_SPAN * 0.25, z = 0) {
     const delta = new THREE.Vector3(x - this.controls.target.x, y - this.controls.target.y, z - this.controls.target.z);
     this.controls.target.add(delta); this.camera.position.add(delta); this.controls.update();
   }
@@ -303,23 +277,6 @@ export class HousePhysics {
 
   addSingle(spec) { return this.addCard(spec); }
 
-  showPlayerPlots(plots) {
-    if (this.plotGroup) { this.scene.remove(this.plotGroup); this.plotGroup = null; }
-    const group = new THREE.Group();
-    const radius = GRID_CELL * 1.48;
-    for (const plot of plots || []) {
-      const points = [
-        new THREE.Vector3(plot.x - radius, 0.012, plot.z - radius),
-        new THREE.Vector3(plot.x + radius, 0.012, plot.z - radius),
-        new THREE.Vector3(plot.x + radius, 0.012, plot.z + radius),
-        new THREE.Vector3(plot.x - radius, 0.012, plot.z + radius),
-      ];
-      const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: plot.color, transparent: true, opacity: 0.72 }));
-      group.add(line);
-    }
-    this.plotGroup = group; this.scene.add(group);
-  }
-
   hasSupport(boardIndex = 0) {
     for (const card of this.cards.values()) {
       if (card.boardIndex !== boardIndex || !card.stable || !card.previousSupport) continue;
@@ -332,7 +289,7 @@ export class HousePhysics {
     if (this.preview && this.preview.userData.type === type && this.preview.userData.color === color) return this.preview;
     if (this.preview) this.scene.remove(this.preview);
     const group = new THREE.Group(); group.userData = { type, color, physicsActive: false };
-    const card = this.makeMesh(faces[0].rank, faces[0].suit, color, true); group.add(card);
+    const card = this.makeMesh(faces[0].rank, faces[0].suit, color); group.add(card);
     this.preview = group; this.scene.add(group); return group;
   }
 
@@ -341,11 +298,11 @@ export class HousePhysics {
     const group = this.previewGroup(type, color, faces); group.visible = true;
     for (const mesh of group.children) {
       for (let index = 0; index < mesh.material.length; index += 1) {
-        mesh.material[index].transparent = true;
-        mesh.material[index].opacity = index < 4 ? 0.32 : 0.4;
+        mesh.material[index].transparent = false;
+        mesh.material[index].opacity = 1;
       }
     }
-    const x = this.boundToTable(point.x); const z = this.boundToTable(point.z); const yBase = baseY == null ? Math.max(0, height) * GRID_CELL : Math.max(0, baseY);
+    const x = this.boundToTable(point.x); const z = this.boundToTable(point.z); const yBase = baseY == null ? Math.max(0, height) * CARD_UNIT : Math.max(0, baseY);
     const mesh = group.children[0];
     const q = cardQuaternion(orientation, angle, tiltX, tiltZ);
     mesh.position.set(x, yBase + cardHalfHeight(orientation, angle, tiltX, tiltZ) + 0.001, z);
@@ -371,7 +328,7 @@ export class HousePhysics {
     for (const card of this.cards.values()) {
       const t = card.body.translation(); const r = card.body.rotation();
       card.mesh.position.set(t.x, t.y, t.z); card.mesh.quaternion.set(r.x, r.y, r.z, r.w);
-      const fallLimit = this.gridHalf + CARD_LENGTH * 1.9;
+      const fallLimit = this.tableHalf + CARD_LENGTH * 1.9;
       if (t.y < -CARD_LENGTH * 3 || Math.abs(t.x) > fallLimit || Math.abs(t.z) > fallLimit) {
         lostCards.push(card);
         continue;
@@ -384,7 +341,7 @@ export class HousePhysics {
         card.stable = true;
         const faceNormal = new THREE.Vector3(0, 0, 1).applyQuaternion(card.mesh.quaternion);
         const normalY = Math.abs(faceNormal.y);
-        const stableTier = Math.max(0, Math.floor((t.y + 0.004) / GRID_CELL));
+        const stableTier = Math.max(0, Math.floor((t.y + 0.004) / CARD_UNIT));
         const moved = card.stablePosition && Math.hypot(t.x - card.stablePosition.x, t.y - card.stablePosition.y, t.z - card.stablePosition.z) > CARD_LENGTH * 0.6;
         const changedSupportPlane = card.stableNormalY != null && Math.abs(normalY - card.stableNormalY) > 0.5;
         if (card.fellFromSupport && card.previousSupport && (stableTier < (card.stableTier || 0) || moved || changedSupportPlane)) {
@@ -395,12 +352,14 @@ export class HousePhysics {
         card.stablePosition = { x: t.x, y: t.y, z: t.z };
         card.stableNormalY = normalY;
         if (!card.scored && typeof this.callbacks.onSettled === 'function') this.callbacks.onSettled(card, card.stableTier);
+        if (typeof this.callbacks.onStabilityChanged === 'function') this.callbacks.onStabilityChanged(card, true);
       }
       if (!isStable && card.stable) {
         card.stable = false;
         if (card.previousSupport) card.fellFromSupport = true;
         card.fallReported = false;
         if (typeof this.callbacks.onDisturbed === 'function') this.callbacks.onDisturbed(card, card.stableTier || 0);
+        if (typeof this.callbacks.onStabilityChanged === 'function') this.callbacks.onStabilityChanged(card, false);
       }
     }
     for (const card of lostCards) {
@@ -458,7 +417,6 @@ export class HousePhysics {
 
   dispose() {
     this.destroyed = true; cancelAnimationFrame(this.raf); this.resizeObserver.disconnect(); this.controls.dispose();
-    if (this.plotGroup) this.scene.remove(this.plotGroup);
     this.renderer.dispose(); this.world.free();
   }
 }

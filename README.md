@@ -1,13 +1,14 @@
 # House Of Cards Challenge!
 
-House Of Cards Challenge is a three-dimensional card-stacking game. Place one card per turn, set its orientation, facing, and tilt, and try to build a structure that can survive real-time physics.
+House Of Cards Challenge is a three-dimensional card-stacking game played on a plain tabletop. Everyone builds on the same house, placing one card per turn and trying to keep the structure standing.
 
 ## Play
 
 - Start with four upright landscape cards arranged as a square base.
-- Choose portrait, landscape, or flat orientation.
-- Rotate the card to face X or Y, then set its tilt forward, level, or back.
-- The preview stays physics-free until it is confirmed with a left click.
+- At the start of your turn, your next card waits upright near you with its back facing you and no tilt.
+- Choose portrait, landscape, or flat orientation. Rotate the card to face X or Y, then set its tilt forward, level, or back.
+- Move the physics-free preview by hovering over the table. Click once to set its position, then click the preview card again or Confirm Placement to build.
+- The card stays physics-free while you position it and adjust its controls. Physics begins only after confirmation.
 - After confirmation, cards remain live physics bodies. Move a placed card at your own risk.
 - Only one flat support card can be placed on each card level.
 - A card that settles without making another card fall earns one point. A placement that causes a fall earns no point.
@@ -15,7 +16,7 @@ House Of Cards Challenge is a three-dimensional card-stacking game. Place one ca
 
 ## Players and modes
 
-Play with one to four players. Solo play can include bots, which make varied choices and can take risky turns. The shared lobby also supports cooperative shared builds, competitive shared tables, separate build races, and friend invites by code.
+Play with one to four people. Play solo, add bots that make varied and sometimes risky choices, or invite friends through the shared lobby. Every player adds cards to the same table and house.
 
 ## Files
 
